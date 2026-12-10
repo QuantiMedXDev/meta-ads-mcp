@@ -112,59 +112,29 @@ async def create_lead_form(
     is_optimized_for_quality: bool = False
 ) -> str:
     """
-    Create a new lead generation form for a Facebook Page.
-    
+    Create a lead generation (instant) form for a Facebook Page.
+
     Args:
         page_id: Facebook Page ID
-        name: Name of the lead form (internal name, not shown to users)
-        privacy_policy_url: URL to your privacy policy (REQUIRED by Meta)
-        access_token: Meta API access token (optional - will use cached token if not provided)
-        locale: Locale for the form (default: en_US)
-        questions: List of form questions. Each question is a dict with:
-                   - type: FULL_NAME, EMAIL, PHONE, etc.
-                   - key: Unique identifier for the question
-                   - label: Question text shown to user (optional for predefined fields)
-                   Example: [{"type": "FULL_NAME"}, {"type": "EMAIL"}, {"type": "PHONE"}]
-        context_card_title: Title shown on the form intro screen
-        context_card_content: Description shown on the form intro screen
-        context_card_button_text: Text for the CTA button (default: "Sign Up")
-        context_card_style: Intro card visual style (default: PARAGRAPH_STYLE). Options:
-                            PARAGRAPH_STYLE (Classic - title + paragraph),
-                            BULLET_STYLE (Bullet points list),
-                            IMAGE_STYLE (Image-based intro)
-        thank_you_page_title: Title shown after form submission
-        thank_you_page_body: Message shown after form submission
-        thank_you_page_button_type: Button action type (default: VIEW_WEBSITE). Options:
-                                     VIEW_WEBSITE, WHATSAPP, CALL_BUSINESS, MESSAGE_BUSINESS,
-                                     DOWNLOAD, SCHEDULE_APPOINTMENT, VIEW_ON_FACEBOOK,
-                                     PROMO_CODE, NONE, P2B_MESSENGER, BOOK_ON_WEBSITE
-        thank_you_page_button_text: Custom button text (has smart defaults per button_type)
-        thank_you_page_website_url: URL for VIEW_WEBSITE button type
-        follow_up_action_url: URL to redirect users after form submission
-        is_optimized_for_quality: Enable higher intent signals (recommended for B2B)
-    
+        name: Internal form name
+        privacy_policy_url: Privacy policy URL (required by Meta)
+        access_token: Optional; cached token used if omitted
+        locale: Default en_US
+        questions: List of {"type", "key", "label"}; type e.g. FULL_NAME, EMAIL, PHONE; key unique;
+            label optional for predefined types. e.g. [{"type": "FULL_NAME"}, {"type": "EMAIL"}]
+        context_card_title / context_card_content: Intro screen title and text
+        context_card_button_text: Intro CTA text (default "Sign Up")
+        context_card_style: PARAGRAPH_STYLE (default), BULLET_STYLE, IMAGE_STYLE
+        thank_you_page_title / thank_you_page_body: Shown after submission
+        thank_you_page_button_type: VIEW_WEBSITE (default), WHATSAPP, CALL_BUSINESS, MESSAGE_BUSINESS,
+            DOWNLOAD, SCHEDULE_APPOINTMENT, VIEW_ON_FACEBOOK, PROMO_CODE, NONE, P2B_MESSENGER, BOOK_ON_WEBSITE
+        thank_you_page_button_text: Button text (defaults per type)
+        thank_you_page_website_url: URL for VIEW_WEBSITE
+        follow_up_action_url: Redirect URL after submission
+        is_optimized_for_quality: Higher-intent form (recommended for B2B)
+
     Returns:
-        JSON string with created form ID and details
-    
-    Example:
-        Create a lead form with WhatsApp button:
-        {
-            "page_id": "123456789",
-            "name": "Contact Form",
-            "privacy_policy_url": "https://example.com/privacy",
-            "questions": [
-                {"type": "FULL_NAME"},
-                {"type": "EMAIL"},
-                {"type": "PHONE"}
-            ],
-            "context_card_title": "Get in Touch",
-            "context_card_content": "Fill out this form and we'll contact you soon!",
-            "thank_you_page_title": "Thanks!",
-            "thank_you_page_body": "We'll be in touch shortly.",
-            "thank_you_page_button_type": "VIEW_WEBSITE",
-            "thank_you_page_button_text": "Visit Our Site",
-            "thank_you_page_website_url": "https://example.com"
-        }
+        JSON with the created form ID
     """
     if not page_id:
         return json.dumps({"error": "No page ID provided"}, indent=2)

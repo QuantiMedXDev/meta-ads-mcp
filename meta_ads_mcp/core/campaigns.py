@@ -133,39 +133,29 @@ async def create_campaign(
     is_adset_budget_sharing_enabled: bool = False
 ) -> str:
     """
-    Create a new Facebook or Instagram ad campaign in a Meta Ads account. Use this to start
-    a new campaign with an ODAX objective (OUTCOME_LEADS, OUTCOME_SALES, OUTCOME_AWARENESS,
-    OUTCOME_TRAFFIC, OUTCOME_ENGAGEMENT, OUTCOME_APP_PROMOTION), pick CBO (campaign budget
-    optimization) or ABO (ad-set-level budgets), and set bid strategy, spend cap, and special
-    ad categories. This is the first step of the campaign group → ad set → ad hierarchy on
-    Meta. Returns the new campaign id. Also known as: create campaign, new campaign, make
-    campaign, campaign group, ABO campaign, CBO campaign.
-
-    Note: Campaigns do not support start_time for scheduling — set start_time on the ad set instead.
+    Create a Meta (Facebook/Instagram) ad campaign, the first step of campaign -> ad set -> ad.
+    Choose CBO (campaign budget) or ABO (use_adset_level_budgets=True). Returns the campaign id.
+    Campaigns have no start_time; schedule on the ad set.
 
     Args:
-        account_id: Meta Ads account ID (format: act_XXXXXXXXX)
+        account_id: Ad account ID (act_XXXXXXXXX)
         name: Campaign name
-        objective: Campaign objective (ODAX, outcome-based). Must be one of:
-                   OUTCOME_AWARENESS, OUTCOME_TRAFFIC, OUTCOME_ENGAGEMENT,
-                   OUTCOME_LEADS, OUTCOME_SALES, OUTCOME_APP_PROMOTION.
-                   Note: Legacy objectives like BRAND_AWARENESS, LINK_CLICKS,
-                   CONVERSIONS, APP_INSTALLS, etc. are not valid for new
-                   campaigns and will cause a 400 error. Use the outcome-based
-                   values above (e.g., BRAND_AWARENESS → OUTCOME_AWARENESS).
-        access_token: Meta API access token (optional - will use cached token if not provided)
-        status: Initial campaign status (default: PAUSED)
-        special_ad_categories: List of special ad categories if applicable
-        daily_budget: Daily budget in account currency (in cents) as a string (only used if use_adset_level_budgets=False)
-        lifetime_budget: Lifetime budget in account currency (in cents) as a string (only used if use_adset_level_budgets=False)
-        buying_type: Buying type (e.g., 'AUCTION')
-        bid_strategy: Bid strategy (default: LOWEST_COST_WITHOUT_CAP). Must be one of: 'LOWEST_COST_WITHOUT_CAP', 'LOWEST_COST_WITH_BID_CAP', 'COST_CAP', 'LOWEST_COST_WITH_MIN_ROAS'. WARNING: If you use LOWEST_COST_WITH_BID_CAP or COST_CAP, all child ad sets will require bid_amount to be set.
-        bid_cap: Bid cap in account currency (in cents) as a string
-        spend_cap: Spending limit for the campaign in account currency (in cents) as a string
-        campaign_budget_optimization: Whether to enable campaign budget optimization (only used if use_adset_level_budgets=False)
-        ab_test_control_setups: Settings for A/B testing (e.g., [{"name":"Creative A", "ad_format":"SINGLE_IMAGE"}])
-        use_adset_level_budgets: If True, budgets will be set at the ad set level instead of campaign level (default: False)
-        is_adset_budget_sharing_enabled: Whether budget can be shared across ad sets. Set to False for standard campaigns (default: False). Required by Meta API.
+        objective: One of OUTCOME_AWARENESS, OUTCOME_TRAFFIC, OUTCOME_ENGAGEMENT, OUTCOME_LEADS,
+            OUTCOME_SALES, OUTCOME_APP_PROMOTION. Legacy objectives (BRAND_AWARENESS, LINK_CLICKS,
+            CONVERSIONS, APP_INSTALLS...) fail with 400.
+        access_token: Optional; cached token used if omitted
+        status: Initial status (default PAUSED)
+        special_ad_categories: List of special ad categories, if any
+        daily_budget / lifetime_budget: In cents; ignored when use_adset_level_budgets=True
+        buying_type: e.g. AUCTION
+        bid_strategy: LOWEST_COST_WITHOUT_CAP (default), LOWEST_COST_WITH_BID_CAP, COST_CAP,
+            LOWEST_COST_WITH_MIN_ROAS. BID_CAP/COST_CAP make bid_amount required on every child ad set.
+        bid_cap: In cents
+        spend_cap: Campaign spend limit in cents
+        campaign_budget_optimization: Enable CBO (ignored when use_adset_level_budgets=True)
+        ab_test_control_setups: e.g. [{"name": "Creative A", "ad_format": "SINGLE_IMAGE"}]
+        use_adset_level_budgets: True = budgets on ad sets (ABO) (default False)
+        is_adset_budget_sharing_enabled: Budget sharing across ad sets (default False; standard campaigns use False)
     """
     # Check required parameters
     if not account_id:
@@ -282,39 +272,25 @@ async def update_campaign(
     adset_budgets: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """
-    Update an existing campaign in a Meta Ads account.
+    Update an existing campaign. Campaigns have no start_time; schedule on the ad set.
 
-    Note: Campaigns do not support start_time for scheduling — set start_time on the ad set instead.
-
-    Migrating CBO (Advantage Campaign Budget) → ABO (ad set level budgets):
-        Pass `adset_budgets` with one entry per ad set in the campaign. Meta atomically
-        removes the campaign-level budget and assigns budgets at the ad set level in a
-        single call. This is Meta's documented mechanism — the legacy
-        `use_adset_level_budgets=true` flag attempts to clear `daily_budget`/`lifetime_budget`
-        but Meta silently ignores the empty values, so the migration does not persist.
+    To migrate CBO -> ABO, pass adset_budgets (one entry per ad set); Meta moves the budget to the
+    ad sets atomically. use_adset_level_budgets does NOT persist this migration.
 
     Args:
-        campaign_id: Meta Ads campaign ID
-        access_token: Meta API access token (optional - will use cached token if not provided)
-        name: New campaign name
-        status: New campaign status (e.g., 'ACTIVE', 'PAUSED')
-        special_ad_categories: List of special ad categories if applicable
-        daily_budget: New daily budget in account currency (in cents).
-        lifetime_budget: New lifetime budget in account currency (in cents).
+        campaign_id: Campaign ID
+        access_token: Optional; cached token used if omitted
+        name: New name
+        status: e.g. ACTIVE, PAUSED
+        special_ad_categories: List of special ad categories
+        daily_budget / lifetime_budget: In cents
         bid_strategy: New bid strategy
-        bid_cap: New bid cap in account currency (in cents) as a string
-        spend_cap: New spending limit for the campaign in account currency (in cents) as a string
-        campaign_budget_optimization: Enable/disable campaign budget optimization
-        objective: New campaign objective (Note: May not always be updatable)
-        use_adset_level_budgets: Deprecated for CBO → ABO migration — use `adset_budgets`
-            instead. Kept for backwards compatibility; sends empty `daily_budget`/
-            `lifetime_budget` which Meta silently ignores in most cases.
-        adset_budgets: List of `{"adset_id": "...", "daily_budget": <cents>}` objects.
-            Use to migrate from CBO to ABO: Meta removes the campaign-level Advantage
-            budget and assigns the provided daily budgets at the ad set level in one
-            atomic call. Example:
-                [{"adset_id": "1234", "daily_budget": 5000},
-                 {"adset_id": "5678", "daily_budget": 7000}]
+        bid_cap: In cents
+        spend_cap: Campaign spend limit in cents
+        campaign_budget_optimization: Enable/disable CBO
+        objective: New objective (may not be updatable)
+        use_adset_level_budgets: Deprecated; use adset_budgets
+        adset_budgets: [{"adset_id": "1234", "daily_budget": 5000}, ...] (cents)
     """
     if not campaign_id:
         return json.dumps({"error": "No campaign ID provided"}, indent=2)
