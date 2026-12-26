@@ -6,6 +6,7 @@ import uuid
 import tempfile
 import subprocess
 import httpx
+from datetime import timedelta
 from typing import Optional, Dict, Any
 
 from .api import meta_api_tool, make_api_request
@@ -48,6 +49,20 @@ def _get_gcs_bucket():
     except Exception as e:
         logger.error(f"Failed to get GCS bucket: {e}")
         return None
+
+
+def _readable_by_meta(url: str) -> str:
+    """Our own thumbnails are private once media access control is on: Meta needs a temporary link."""
+    prefix = f"https://storage.googleapis.com/{GCS_BUCKET_NAME}/"
+    if os.environ.get("MEDIA_AUTH_MODE", "").strip().lower() != "enforce" \
+            or not url.startswith(f"{prefix}{GCS_FOLDER}/") or "?" in url:
+        return url
+    try:
+        return _get_gcs_bucket().blob(url[len(prefix):]).generate_signed_url(
+            version="v4", expiration=timedelta(hours=6))
+    except Exception as e:
+        logger.error(f"Could not make a link for the thumbnail: {e}")
+        return url
 
 
 async def extract_video_thumbnail(video_url: str) -> Optional[str]:
@@ -291,7 +306,7 @@ async def create_video_ad_creative(
         # CRITICAL: Thumbnail is REQUIRED by Meta API
         # If not provided, use a fallback placeholder image
         if thumbnail_url:
-            video_data["image_url"] = thumbnail_url
+            video_data["image_url"] = _readable_by_meta(thumbnail_url)
         else:
             # Use a fallback placeholder - this should be replaced with actual thumbnail
             logger.warning("[create_video_ad_creative] No thumbnail_url provided, using fallback")

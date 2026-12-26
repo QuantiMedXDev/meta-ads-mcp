@@ -433,7 +433,7 @@ def _translate_video_customization_rules_for_existing_post(
     return translated_rules, videos_array
 
 
-from .utils import download_image, try_multiple_download_methods, ad_creative_images, extract_creative_image_urls
+from .utils import download_image, try_multiple_download_methods, ad_creative_images, extract_creative_image_urls, hide_signatures
 from .server import mcp_server
 
 
@@ -819,24 +819,24 @@ async def get_ad_image(ad_id: str, access_token: Optional[str] = None) -> Image:
                 
                 if "image_urls_for_viewing" in creative and creative["image_urls_for_viewing"]:
                     image_url = creative["image_urls_for_viewing"][0]
-                    print(f"Using image_urls_for_viewing: {image_url}")
+                    print(hide_signatures(f"Using image_urls_for_viewing: {image_url}"))
                 elif "image_url" in creative and creative["image_url"]:
                     image_url = creative["image_url"]
-                    print(f"Using image_url: {image_url}")
+                    print(hide_signatures(f"Using image_url: {image_url}"))
                 elif "object_story_spec" in creative and "link_data" in creative["object_story_spec"]:
                     link_data = creative["object_story_spec"]["link_data"]
                     if "picture" in link_data and link_data["picture"]:
                         image_url = link_data["picture"]
-                        print(f"Using object_story_spec.link_data.picture: {image_url}")
+                        print(hide_signatures(f"Using object_story_spec.link_data.picture: {image_url}"))
                 elif "thumbnail_url" in creative and creative["thumbnail_url"]:
                     image_url = creative["thumbnail_url"]
-                    print(f"Using thumbnail_url (fallback): {image_url}")
+                    print(hide_signatures(f"Using thumbnail_url (fallback): {image_url}"))
             
             if not image_url:
                 return "Error: No image URLs found in creative"
             
             # Download the image directly
-            print(f"Downloading image from direct URL: {image_url}")
+            print(hide_signatures(f"Downloading image from direct URL: {image_url}"))
             image_bytes = await download_image(image_url)
             
             if not image_bytes:
@@ -933,7 +933,7 @@ async def _fetch_image_by_hash(
     if not image_url:
         return "Error: No valid image URL found"
 
-    print(f"Downloading image from URL: {image_url}")
+    print(hide_signatures(f"Downloading image from URL: {image_url}"))
     image_bytes = await download_image(image_url)
     if not image_bytes:
         return "Error: Failed to download image"
@@ -1195,7 +1195,7 @@ if ENABLE_SAVE_AD_IMAGE_LOCALLY:
         if not image_url:
             return json.dumps({"error": "No valid image URL found in API response"}, indent=2)
             
-        print(f"Downloading image from URL: {image_url}")
+        print(hide_signatures(f"Downloading image from URL: {image_url}"))
         
         # Download and Save Image
         image_bytes = await download_image(image_url)

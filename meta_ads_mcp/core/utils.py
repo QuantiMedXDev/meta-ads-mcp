@@ -12,6 +12,7 @@ import json
 import logging
 import pathlib
 import platform
+import re
 import ipaddress
 import socket
 import sys
@@ -37,6 +38,24 @@ if not using_direct_token:
         print("NOTE: This is only needed to exchange a short-lived token for a long-lived one.", file=sys.stderr)
 
 # Configure logging to file
+def hide_signatures(text: str) -> str:
+    """Media links are private and work for anyone who has them: never write one to a log."""
+    return re.sub(r"Signature=[^&\s\"'\\]+", "Signature=[hidden]", text)
+
+
+class HideSignatures(logging.Filter):
+
+    def filter(self, record):
+        try:
+            message = record.getMessage()
+        except (TypeError, ValueError):
+            return True
+        if "Signature=" in message:
+            record.msg = hide_signatures(message)
+            record.args = ()
+        return True
+
+
 def setup_logging():
     """Set up logging to file for troubleshooting."""
     # Get platform-specific path for logs
@@ -60,6 +79,9 @@ def setup_logging():
         filename=str(log_file),
         filemode='a'  # Append mode
     )
+    # On the handlers, so that records of httpx and other libraries pass through it too.
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(HideSignatures())
     
     # Create a logger
     logger = logging.getLogger("meta-ads-mcp")
@@ -262,11 +284,11 @@ async def download_image(url: str) -> Optional[bytes]:
         validate_public_url(url)
     except BlockedURLError as e:
         logger.warning("Refusing to download image from disallowed URL: %s", e)
-        print(f"Refusing to download image from disallowed URL: {e}")
+        print(hide_signatures(f"Refusing to download image from disallowed URL: {e}"))
         return None
 
     try:
-        print(f"Attempting to download image from URL: {url}")
+        print(hide_signatures(f"Attempting to download image from URL: {url}"))
 
         # Use minimal headers like curl does
         headers = {
@@ -293,16 +315,16 @@ async def download_image(url: str) -> Optional[bytes]:
     except BlockedURLError as e:
         # A redirect pointed at a disallowed (non-public) address.
         logger.warning("Blocked SSRF redirect during image download: %s", e)
-        print(f"Blocked image download (redirect to disallowed address): {e}")
+        print(hide_signatures(f"Blocked image download (redirect to disallowed address): {e}"))
         return None
     except httpx.HTTPStatusError as e:
-        print(f"HTTP Error when downloading image: {e}")
+        print(hide_signatures(f"HTTP Error when downloading image: {e}"))
         return None
     except httpx.RequestError as e:
-        print(f"Request Error when downloading image: {e}")
+        print(hide_signatures(f"Request Error when downloading image: {e}"))
         return None
     except Exception as e:
-        print(f"Unexpected error downloading image: {e}")
+        print(hide_signatures(f"Unexpected error downloading image: {e}"))
         return None
 
 
@@ -349,7 +371,7 @@ async def try_multiple_download_methods(url: str) -> Optional[bytes]:
             print(f"Method 2 succeeded with cookie simulation: {len(response.content)} bytes")
             return response.content
     except Exception as e:
-        print(f"Method 2 failed: {str(e)}")
+        print(hide_signatures(f"Method 2 failed: {str(e)}"))
 
     # Method 3: Try with session that keeps redirects and cookies
     try:
@@ -365,7 +387,7 @@ async def try_multiple_download_methods(url: str) -> Optional[bytes]:
             print(f"Method 3 succeeded with Facebook session: {len(response.content)} bytes")
             return response.content
     except Exception as e:
-        print(f"Method 3 failed: {str(e)}")
+        print(hide_signatures(f"Method 3 failed: {str(e)}"))
 
     return None
 
