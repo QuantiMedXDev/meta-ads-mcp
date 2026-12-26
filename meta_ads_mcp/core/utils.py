@@ -12,6 +12,7 @@ import json
 import logging
 import pathlib
 import platform
+import re
 import ipaddress
 import socket
 import sys
@@ -37,6 +38,20 @@ if not using_direct_token:
         print("NOTE: This is only needed to exchange a short-lived token for a long-lived one.", file=sys.stderr)
 
 # Configure logging to file
+class HideSignatures(logging.Filter):
+    """Media links are private and work for anyone who has them: never write one to the log."""
+
+    def filter(self, record):
+        try:
+            message = record.getMessage()
+        except (TypeError, ValueError):
+            return True
+        if "Signature=" in message:
+            record.msg = re.sub(r"Signature=[^&\s\"'\\]+", "Signature=[hidden]", message)
+            record.args = ()
+        return True
+
+
 def setup_logging():
     """Set up logging to file for troubleshooting."""
     # Get platform-specific path for logs
@@ -60,6 +75,9 @@ def setup_logging():
         filename=str(log_file),
         filemode='a'  # Append mode
     )
+    # On the handlers, so that records of httpx and other libraries pass through it too.
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(HideSignatures())
     
     # Create a logger
     logger = logging.getLogger("meta-ads-mcp")
