@@ -38,8 +38,12 @@ if not using_direct_token:
         print("NOTE: This is only needed to exchange a short-lived token for a long-lived one.", file=sys.stderr)
 
 # Configure logging to file
+def hide_signatures(text: str) -> str:
+    """Media links are private and work for anyone who has them: never write one to a log."""
+    return re.sub(r"Signature=[^&\s\"'\\]+", "Signature=[hidden]", text)
+
+
 class HideSignatures(logging.Filter):
-    """Media links are private and work for anyone who has them: never write one to the log."""
 
     def filter(self, record):
         try:
@@ -47,7 +51,7 @@ class HideSignatures(logging.Filter):
         except (TypeError, ValueError):
             return True
         if "Signature=" in message:
-            record.msg = re.sub(r"Signature=[^&\s\"'\\]+", "Signature=[hidden]", message)
+            record.msg = hide_signatures(message)
             record.args = ()
         return True
 
@@ -280,11 +284,11 @@ async def download_image(url: str) -> Optional[bytes]:
         validate_public_url(url)
     except BlockedURLError as e:
         logger.warning("Refusing to download image from disallowed URL: %s", e)
-        print(f"Refusing to download image from disallowed URL: {e}")
+        print(hide_signatures(f"Refusing to download image from disallowed URL: {e}"))
         return None
 
     try:
-        print(f"Attempting to download image from URL: {url}")
+        print(hide_signatures(f"Attempting to download image from URL: {url}"))
 
         # Use minimal headers like curl does
         headers = {
@@ -311,16 +315,16 @@ async def download_image(url: str) -> Optional[bytes]:
     except BlockedURLError as e:
         # A redirect pointed at a disallowed (non-public) address.
         logger.warning("Blocked SSRF redirect during image download: %s", e)
-        print(f"Blocked image download (redirect to disallowed address): {e}")
+        print(hide_signatures(f"Blocked image download (redirect to disallowed address): {e}"))
         return None
     except httpx.HTTPStatusError as e:
-        print(f"HTTP Error when downloading image: {e}")
+        print(hide_signatures(f"HTTP Error when downloading image: {e}"))
         return None
     except httpx.RequestError as e:
-        print(f"Request Error when downloading image: {e}")
+        print(hide_signatures(f"Request Error when downloading image: {e}"))
         return None
     except Exception as e:
-        print(f"Unexpected error downloading image: {e}")
+        print(hide_signatures(f"Unexpected error downloading image: {e}"))
         return None
 
 
@@ -367,7 +371,7 @@ async def try_multiple_download_methods(url: str) -> Optional[bytes]:
             print(f"Method 2 succeeded with cookie simulation: {len(response.content)} bytes")
             return response.content
     except Exception as e:
-        print(f"Method 2 failed: {str(e)}")
+        print(hide_signatures(f"Method 2 failed: {str(e)}"))
 
     # Method 3: Try with session that keeps redirects and cookies
     try:
@@ -383,7 +387,7 @@ async def try_multiple_download_methods(url: str) -> Optional[bytes]:
             print(f"Method 3 succeeded with Facebook session: {len(response.content)} bytes")
             return response.content
     except Exception as e:
-        print(f"Method 3 failed: {str(e)}")
+        print(hide_signatures(f"Method 3 failed: {str(e)}"))
 
     return None
 

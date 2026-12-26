@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from meta_ads_mcp.core import video
-from meta_ads_mcp.core.utils import HideSignatures
+from meta_ads_mcp.core.utils import HideSignatures, download_image
 
 THUMBNAIL = f"https://storage.googleapis.com/{video.GCS_BUCKET_NAME}/{video.GCS_FOLDER}/a.jpg"
 
@@ -53,3 +53,13 @@ async def test_meta_receives_the_link(monkeypatch):
         await video.create_video_ad_creative(account_id="1", video_id="2", page_id="3", access_token="t", thumbnail_url=THUMBNAIL)
     story = api.call_args_list[0].args[2]["object_story_spec"]
     assert story["video_data"]["image_url"] == f"signed:{video.GCS_FOLDER}/a.jpg"
+
+
+@pytest.mark.asyncio
+async def test_downloads_do_not_print_the_signature(capsys):
+    link = "https://media.example/a.png?Expires=1&Signature=secret="
+    with patch("meta_ads_mcp.core.utils.httpx.AsyncClient", side_effect=RuntimeError(f"failed for {link}")), \
+            patch("meta_ads_mcp.core.utils.validate_public_url", create=True):
+        await download_image(link)
+    printed = capsys.readouterr().out
+    assert "Signature=[hidden]" in printed and "secret" not in printed
